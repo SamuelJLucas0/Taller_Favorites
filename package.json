@@ -1,0 +1,26 @@
+{
+  "name": "taller-favorites",
+  "version": "1.0.0",
+  "description": "favoritos como microservicios para un amazon lite - api gateway",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "deploy:dev": "serverless deploy --stage develop --aws-profile serverless_user_personal",
+    "remove:dev": "serverless remove --stage develop --aws-profile serverless_user_personal",
+    "deploy:prod": "serverless deploy --stage prod --aws-profile serverless_user_personal",
+    "remove:prod": "serverless remove --stage prod --aws-profile serverless_user_personal"
+
+  },
+  "devDependencies": {
+    "@types/aws-lambda": "^8.10.161",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/node": "^25.8.0",
+    "aws-lambda": "^1.0.7",
+    "serverless": "^4.36.1",
+    "typescript": "^6.0.3"
+  },
+  "dependencies": {
+    "jsonwebtoken": "^9.0.3",
+    "serverless": "^4.35.1",
+    "@aws-sdk/lib-dynamodb": "^3.1047.0"
+  }
+}

@@ -1,0 +1,129 @@
+service: taller-favorites
+
+frameworkVersion: "4"
+
+provider:
+  name: aws
+  runtime: nodejs22.x
+  stage: ${opt:stage, 'local'}
+  region: us-east-1
+
+  environment:
+    STAGE: ${self:provider.stage}
+    JWT_SECRET: ${ssm:/taller/${self:provider.stage}/jwt-secret}
+    CORS_ORIGINS: ${file(./config/config-${self:provider.stage}.json):CORS_ORIGINS}
+    FAVORITES_TABLE: !Ref FavoritesTable
+
+  apiGateway:
+    restApiId: !ImportValue ${self:provider.stage}-MainRestApiId
+    restApiRootResourceId: !ImportValue ${self:provider.stage}-MainRestApiRootResourceId
+
+  iamRoleStatements:
+    - Effect: Allow
+      Action:
+        - logs:CreateLogGroup
+        - logs:CreateLogStream
+        - logs:PutLogEvents
+      Resource: "*"
+    - Effect: Allow
+      Action:
+        - dynamodb:PutItem
+        - dynamodb:DeleteItem
+        - dynamodb:Query
+        - dynamodb:GetItem
+      Resource:
+        - !GetAtt FavoritesTable.Arn
+        - !Sub "${FavoritesTable.Arn}/index/*"
+
+functions:
+  addFavorite:
+    name: taller-${self:provider.stage}-Favorites-AddFavorite
+    handler: src/handlers/addFavorite.addFavorite
+    events:
+      - http:
+          method: post
+          path: /favorites
+          cors: 
+            origin: '*'
+            headers:
+              - Content-Type
+              - Authorization
+              - X-Api-Key
+              - X-Amz-Date
+              - X-Amz-Security-Token
+          authorizer:
+            type: CUSTOM
+            authorizerId: !ImportValue ${self:provider.stage}-MainAuthorizerId
+
+  removeFavorite:
+    name: taller-${self:provider.stage}-Favorites-RemoveFavorite
+    handler: src/handlers/removeFavorite.removeFavorite
+    events:
+      - http:
+          method: delete
+          path: /favorites/{productId}
+          cors: 
+            origin: '*'
+            headers:
+              - Content-Type
+              - Authorization
+              - X-Api-Key
+              - X-Amz-Date
+              - X-Amz-Security-Token
+          authorizer:
+            type: CUSTOM
+            authorizerId: !ImportValue ${self:provider.stage}-MainAuthorizerId
+
+  listFavorites:
+    name: taller-${self:provider.stage}-Favorites-ListFavorites
+    handler: src/handlers/listFavorites.listFavorites
+    events:
+      - http:
+          method: get
+          path: /favorites
+          cors: 
+            origin: '*'
+            headers:
+              - Content-Type
+              - Authorization
+              - X-Api-Key
+              - X-Amz-Date
+              - X-Amz-Security-Token
+          authorizer:
+            type: CUSTOM
+            authorizerId: !ImportValue ${self:provider.stage}-MainAuthorizerId
+
+resources:
+  Resources:
+    FavoritesTable:
+      Type: AWS::DynamoDB::Table
+      Properties:
+        TableName: ${self:service}-${self:provider.stage}-favorites
+        BillingMode: PAY_PER_REQUEST
+        AttributeDefinitions:
+          - AttributeName: userId
+            AttributeType: S
+          - AttributeName: productId
+            AttributeType: S
+          - AttributeName: addedAt
+            AttributeType: S
+        KeySchema:
+          - AttributeName: userId
+            KeyType: HASH
+          - AttributeName: productId
+            KeyType: RANGE
+        GlobalSecondaryIndexes:
+          - IndexName: ByProductId
+            KeySchema:
+              - AttributeName: productId
+                KeyType: HASH
+            Projection:
+              ProjectionType: ALL
+          - IndexName: ByAddedAt
+            KeySchema:
+              - AttributeName: userId
+                KeyType: HASH
+              - AttributeName: addedAt
+                KeyType: RANGE
+            Projection:
+              ProjectionType: ALL
